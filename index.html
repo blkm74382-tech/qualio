@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qualiopi V9 - L'Intégrale des 32 Indicateurs</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f1f5f9; }
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .mindmap-bg { background-image: radial-gradient(#e2e8f0 1.5px, transparent 1.5px); background-size: 30px 30px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const [svg, setSvg] = useState("");
+            useEffect(() => {
+                if (window.lucide) {
+                    const icon = window.lucide.icons[name] || window.lucide.icons['help-circle'];
+                    if (icon) {
+                        const svgString = icon.toSvg({ width: size, height: size, class: className, 'stroke-width': 2 });
+                        setSvg(svgString);
+                    }
+                }
+            }, [name, size, className]);
+            return <span style={{ width: size, height: size, display: 'inline-flex' }} dangerouslySetInnerHTML={{ __html: svg }} />;
+        };
+
+        const App = () => {
+            const [selectedCriteria, setSelectedCriteria] = useState(null);
+            const [activeTab, setActiveTab] = useState('audit');
+            const [quizAnswers, setQuizAnswers] = useState({});
+            const [completedInds, setCompletedInds] = useState(() => {
+                const saved = localStorage.getItem('qualiopi_v9_complete');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            const criteriaData = [
+                {
+                    id: 1, title: "Critère 1 : Information au public", color: "#3b82f6", icon: "info",
+                    indicators: [
+                        { n: 1, label: "Diffusion de l'offre", content: "Prestations, tarifs, délais, accessibilité.", v9: "Précision sur les dates de sessions obligatoire.", quiz: [{ q: "L'Ind. 1 impose-t-il les tarifs ?", o: ["Oui", "Non", "Seulement via devis"], c: 0 }, { q: "Le délai d'accès doit-il figurer ?", o: ["Oui", "Optionnel", "Non"], c: 0 }] },
+                        { n: 2, label: "Indicateurs de résultats", content: "Taux de réussite, abandon, satisfaction.", v9: "Diffusion publique indispensable.", quiz: [{ q: "Quels résultats diffuser ?", o: ["Seulement la réussite", "Réussite, abandon, satisfaction", "Le CA"], c: 1 }] },
+                        { n: 3, label: "Obtention des certifications", content: "Modalités d'examen et passerelles.", v9: "Détail des blocs de compétences requis.", quiz: [{ q: "Faut-il citer les passerelles ?", o: ["Oui", "Non", "Si on veut"], c: 0 }] }
+                    ]
+                },
+                {
+                    id: 2, title: "Critère 2 : Conception des prestations", color: "#8b5cf6", icon: "target",
+                    indicators: [
+                        { n: 4, label: "Analyse du besoin", content: "Définition des besoins du client.", v9: "Preuve de l'adéquation profil/parcours.", quiz: [{ q: "Qui est concerné ?", o: ["L'apprenant", "L'entreprise/Financeur", "Les deux"], c: 2 }] },
+                        { n: 5, label: "Objectifs de la prestation", content: "Objectifs opérationnels et évaluables.", v9: "Alignement avec les référentiels RNCP.", quiz: [{ q: "Un objectif doit être...", o: ["Flou", "Mesurable", "Secret"], c: 1 }] },
+                        { n: 6, label: "Contenus et modalités", content: "Adaptation des moyens pédagogiques.", v9: "Focus sur le distanciel/hybride.", quiz: [{ q: "L'Ind. 6 audite quoi ?", o: ["Le matériel", "Le contenu pédagogique", "Le café"], c: 1 }] },
+                        { n: 7, label: "Adéquation des contenus", content: "Lien entre objectifs et contenu.", v9: "Cohérence du séquençage.", quiz: [{ q: "Faut-il un planning ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 8, label: "Positionnement", content: "Vérification des prérequis.", v9: "Test d'entrée obligatoire.", quiz: [{ q: "Quand faire le positionnement ?", o: ["A la fin", "Avant ou à l'entrée", "Après 1 mois"], c: 1 }] }
+                    ]
+                },
+                {
+                    id: 3, title: "Critère 3 : Adaptation des prestations", color: "#10b981", icon: "user-check",
+                    indicators: [
+                        { n: 9, label: "Information des stagiaires", content: "Livret d'accueil, règlement intérieur.", v9: "Information handicap renforcée.", quiz: [{ q: "Le RI est-il obligatoire ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 10, label: "Adaptation du parcours", content: "Individualisation et remédiation.", v9: "Tracer les modifications de parcours.", quiz: [{ q: "Peut-on modifier un parcours ?", o: ["Oui, si justifié", "Jamais"], c: 0 }] },
+                        { n: 11, label: "Suivi de l'exécution", content: "Assiduité et engagement.", v9: "Relance des absents obligatoire.", quiz: [{ q: "Quelle preuve d'assiduité ?", o: ["Émargements", "Photos", "Rien"], c: 0 }] },
+                        { n: 12, label: "Information des tiers", content: "Communication avec les financeurs.", v9: "Information sur les abandons.", quiz: [{ q: "Qui est un tiers ?", o: ["Le formateur", "L'OPCO/Employeur", "Le concierge"], c: 1 }] },
+                        { n: 13, label: "Coordination des acteurs", content: "Lien entre pédagogie et administratif.", v9: "Réunions de coordination tracées.", quiz: [{ q: "Comment prouver le lien ?", o: ["Comptes-rendus", "Emails", "Les deux"], c: 2 }] },
+                        { n: 14, label: "Insertion professionnelle", content: "Accompagnement vers l'emploi.", v9: "Spécifique CFA/Certifiant.", quiz: [{ q: "Est-ce pour tout le monde ?", o: ["Non, spécifique", "Oui"], c: 0 }] },
+                        { n: 15, label: "Alternance (CFA)", content: "Lien entreprise et CFA.", v9: "Visites en entreprise obligatoires.", quiz: [{ q: "Fréquence des visites ?", o: ["Régulière", "Une fois par an", "Jamais"], c: 0 }] },
+                        { n: 16, label: "Examen (CFA/VAE)", content: "Organisation des épreuves.", v9: "Neutralité des jurys.", quiz: [{ q: "Le jury doit-il être neutre ?", o: ["Oui", "Non"], c: 0 }] }
+                    ]
+                },
+                {
+                    id: 4, title: "Critère 4 : Moyens et ressources", color: "#f59e0b", icon: "layout",
+                    indicators: [
+                        { n: 17, label: "Moyens techniques", content: "Locaux, plateaux techniques, outils.", v9: "Conformité ERP et numérique.", quiz: [{ q: "Preuve de matériel ?", o: ["Inventaire", "Photos", "Les deux"], c: 2 }] },
+                        { n: 18, label: "Ressources humaines", content: "Coordination et administratif.", v9: "Organigramme à jour.", quiz: [{ q: "Faut-il un organigramme ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 19, label: "Ressources pédagogiques", content: "Supports, documentation, bibliographie.", v9: "Actualisation des supports.", quiz: [{ q: "Support périmé = ?", o: ["Non-conformité", "Acceptable"], c: 0 }] },
+                        { n: 20, label: "Accessibilité PSH", content: "Référent handicap et partenariats.", v9: "Accessibilité universelle exigée.", quiz: [{ q: "Le référent est-il obligatoire ?", o: ["Oui", "Non"], c: 0 }] }
+                    ]
+                },
+                {
+                    id: 5, title: "Critère 5 : Compétences des personnels", color: "#ef4444", icon: "users",
+                    indicators: [
+                        { n: 21, label: "Compétences formateurs", content: "Titres, diplômes, expériences.", v9: "Dossier formateur complet exigé.", quiz: [{ q: "CV obligatoire ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 22, label: "Développement compétences", content: "Plan de formation interne.", v9: "Tracer les formations suivies.", quiz: [{ q: "Le formateur doit se former ?", o: ["Oui", "Non"], c: 0 }] }
+                    ]
+                },
+                {
+                    id: 6, title: "Critère 6 : Inscription environnement", color: "#6366f1", icon: "globe",
+                    indicators: [
+                        { n: 23, label: "Veille réglementaire", content: "Légale, réglementaire, conventionnelle.", v9: "Exploitation de la veille exigée.", quiz: [{ q: "Lire la veille suffit ?", o: ["Non, faut l'exploiter", "Oui"], c: 0 }] },
+                        { n: 24, label: "Veille métiers", content: "Évolution des compétences.", v9: "Lien avec les branches pros.", quiz: [{ q: "Utilité ?", o: ["Actualiser les contenus", "Pour le plaisir"], c: 0 }] },
+                        { n: 25, label: "Veille pédagogique", content: "Innovations, numérique, outils.", v9: "Preuve d'essai de nouveaux outils.", quiz: [{ q: "IA = Veille ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 26, label: "Réseau handicap", content: "Partenaires experts (AGEFIPH).", v9: "Sollicitation active du réseau.", quiz: [{ q: "Convention requise ?", o: ["Oui/Preuve de lien", "Non"], c: 0 }] },
+                        { n: 27, label: "Sous-traitance", content: "Respect du référentiel par le ST.", v9: "Contrat avec clauses Qualiopi.", quiz: [{ q: "ST doit-il être certifié ?", o: ["Pas forcément (selon cas)", "Oui toujours"], c: 0 }] },
+                        { n: 28, label: "Insertion/Alternance", content: "Périodes en entreprise.", v9: "Soutien à la recherche d'employeur.", quiz: [{ q: "Aider à trouver un job ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 29, label: "Orientation publique", content: "Lien avec SPRO/Missions locales.", v9: "Tracer les orientations.", quiz: [{ q: "Indicateur pour qui ?", o: ["Tous", "CFA/Certains publics"], c: 1 }] }
+                    ]
+                },
+                {
+                    id: 7, title: "Critère 7 : Amélioration continue", color: "#ec4899", icon: "refresh-ccw",
+                    indicators: [
+                        { n: 30, label: "Recueil appréciations", content: "Évaluation stagiaires, formateurs.", v9: "Questionnaires à 360°.", quiz: [{ q: "Qui évalue ?", o: ["Tous les acteurs", "Stagiaire seul"], c: 0 }] },
+                        { n: 31, label: "Réclamations", content: "Traitement des litiges.", v9: "Registre centralisé obligatoire.", quiz: [{ q: "Faut-il un délai de réponse ?", o: ["Oui", "Non"], c: 0 }] },
+                        { n: 32, label: "Amélioration continue", content: "Actions correctives.", v9: "Preuve d'évolution du système.", quiz: [{ q: "Base de l'Ind 32 ?", o: ["Ind 30 et 31", "La chance"], c: 0 }] }
+                    ]
+                }
+            ];
+
+            const toggleInd = (n) => {
+                const updated = { ...completedInds, [n]: !completedInds[n] };
+                setCompletedInds(updated);
+                localStorage.setItem('qualiopi_v9_complete', JSON.stringify(updated));
+            };
+
+            const handleQuiz = (indN, qIdx, oIdx) => {
+                setQuizAnswers(prev => ({ ...prev, [`${indN}-${qIdx}`]: oIdx }));
+            };
+
+            const globalProgress = (Object.values(completedInds).filter(Boolean).length / 32) * 100;
+
+            return (
+                <div className="flex h-screen w-screen overflow-hidden">
+                    {/* Sidebar navigation */}
+                    <aside className="w-80 bg-slate-900 text-white flex flex-col shrink-0">
+                        <div className="p-6 border-b border-slate-800">
+                            <h1 className="text-xl font-black italic tracking-tighter">QUALIOPI <span className="text-blue-400">V9 FULL</span></h1>
+                            <div className="mt-4 bg-slate-800 rounded-full h-2 overflow-hidden">
+                                <div className="bg-blue-400 h-full transition-all duration-500" style={{ width: `${globalProgress}%` }}></div>
+                            </div>
+                            <p className="text-[10px] uppercase font-bold text-slate-400 mt-2">Progression Globale : {Math.round(globalProgress)}%</p>
+                        </div>
+                        <nav className="flex-1 overflow-y-auto custom-scroll p-4 space-y-2">
+                            {criteriaData.map(c => (
+                                <button key={c.id} onClick={() => {setSelectedCriteria(c); setActiveTab('audit');}}
+                                    className={`w-full text-left p-3 rounded-xl transition-all group ${selectedCriteria?.id === c.id ? 'bg-blue-600 shadow-lg' : 'hover:bg-slate-800'}`}>
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-1.5 rounded-lg bg-white/10 group-hover:bg-white/20"><Icon name={c.icon} size={18} /></div>
+                                        <span className="text-[11px] font-bold uppercase tracking-tight">{c.title}</span>
+                                    </div>
+                                </button>
+                            ))}
+                        </nav>
+                    </aside>
+
+                    {/* Main Content */}
+                    <main className="flex-1 overflow-hidden flex flex-col bg-slate-50 relative">
+                        {!selectedCriteria ? (
+                            <div className="flex-1 flex flex-col items-center justify-center p-12 mindmap-bg">
+                                <div className="max-w-xl text-center">
+                                    <div className="bg-white p-8 rounded-[40px] shadow-2xl border border-slate-200 animate-fade">
+                                        <Icon name="shield-check" size={64} className="text-blue-600 mb-6" />
+                                        <h2 className="text-3xl font-black text-slate-900 mb-4">Guide Interactif V9</h2>
+                                        <p className="text-slate-500 font-medium mb-8">Accédez à l'intégralité des 32 indicateurs du référentiel national qualité. Suivez votre conformité et testez vos connaissances.</p>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                                <p className="text-2xl font-black text-slate-900">32</p>
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase">Indicateurs</p>
+                                            </div>
+                                            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                                <p className="text-2xl font-black text-slate-900">7</p>
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase">Critères</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <header className="bg-white border-b px-8 py-4 flex justify-between items-center shrink-0">
+                                    <h2 className="text-xl font-black uppercase text-slate-900">{selectedCriteria.title}</h2>
+                                    <div className="flex gap-2 bg-slate-100 p-1 rounded-xl">
+                                        <button onClick={() => setActiveTab('audit')} className={`px-6 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'audit' ? 'bg-white shadow text-slate-900' : 'text-slate-400'}`}>AUDIT</button>
+                                        <button onClick={() => setActiveTab('quiz')} className={`px-6 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'quiz' ? 'bg-white shadow text-slate-900' : 'text-slate-400'}`}>QUIZ</button>
+                                    </div>
+                                </header>
+
+                                <div className="flex-1 overflow-y-auto custom-scroll p-8">
+                                    <div className="max-w-4xl mx-auto space-y-6">
+                                        {activeTab === 'audit' ? (
+                                            selectedCriteria.indicators.map(ind => (
+                                                <div key={ind.n} className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 animate-fade">
+                                                    <div className="flex items-start gap-4 mb-4">
+                                                        <button onClick={() => toggleInd(ind.n)} 
+                                                            className={`w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center border-2 transition-all ${completedInds[ind.n] ? 'bg-green-500 border-green-500 text-white' : 'bg-white border-slate-100 text-slate-200 hover:border-slate-300'}`}>
+                                                            <Icon name="check" size={24} />
+                                                        </button>
+                                                        <div className="flex-1">
+                                                            <div className="flex justify-between items-start">
+                                                                <h3 className="font-black text-slate-900 text-lg uppercase italic tracking-tight">Indicateur {ind.n}</h3>
+                                                                <span className="bg-slate-100 text-slate-500 text-[10px] font-black px-3 py-1 rounded-full uppercase">Indicateur commun</span>
+                                                            </div>
+                                                            <p className="text-slate-500 font-bold text-xs uppercase mb-4">{ind.label}</p>
+                                                            
+                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                                                                <div className="p-4 bg-slate-50 rounded-2xl">
+                                                                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Détails de l'exigence</span>
+                                                                    <p className="text-sm text-slate-700 font-semibold">{ind.content}</p>
+                                                                </div>
+                                                                <div className="p-4 bg-amber-50 rounded-2xl border-l-4 border-amber-400">
+                                                                    <span className="text-[10px] font-black text-amber-600 uppercase block mb-1">Vigilance V9</span>
+                                                                    <p className="text-sm text-slate-800 italic">{ind.v9}</p>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <div className="space-y-12">
+                                                {selectedCriteria.indicators.map(ind => (
+                                                    <div key={ind.n} className="space-y-4">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-black italic">{ind.n}</div>
+                                                            <h4 className="font-black text-slate-800 uppercase text-sm tracking-wide">Test Indicateur {ind.n}</h4>
+                                                        </div>
+                                                        {ind.quiz.map((q, qIdx) => {
+                                                            const answer = quizAnswers[`${ind.n}-${qIdx}`];
+                                                            return (
+                                                                <div key={qIdx} className="bg-white p-6 rounded-3xl border border-slate-200 animate-fade">
+                                                                    <p className="font-bold text-slate-700 mb-4">{q.q}</p>
+                                                                    <div className="grid grid-cols-1 gap-2">
+                                                                        {q.o.map((opt, oIdx) => {
+                                                                            const isSel = answer === oIdx;
+                                                                            const isCor = oIdx === q.c;
+                                                                            let btnClass = "bg-slate-50 border-slate-100 text-slate-600 hover:border-slate-300";
+                                                                            if (answer !== undefined) {
+                                                                                if (isSel) btnClass = isCor ? "bg-green-500 border-green-500 text-white shadow-lg" : "bg-red-500 border-red-500 text-white shadow-lg";
+                                                                                else if (isCor) btnClass = "bg-green-100 border-green-200 text-green-700";
+                                                                                else btnClass = "opacity-40 grayscale";
+                                                                            }
+                                                                            return (
+                                                                                <button key={oIdx} onClick={() => handleQuiz(ind.n, qIdx, oIdx)} disabled={answer !== undefined}
+                                                                                    className={`text-left p-4 rounded-xl text-xs font-bold border-2 transition-all ${btnClass}`}>
+                                                                                    {opt}
+                                                                                </button>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
